@@ -23,6 +23,7 @@ with less manual effort while a person handles any browser checks.
   Science heading and 39 cards. I used this approach for the bookmarklet.
 - With my browser settings, Chrome downloaded the file immediately.
   Brave opened a Save dialog and required confirmation.
+  Tested the capture and export workflow on two IIT Madras departments. Electrical Engineering had 75 faculty cards and Computer Science and Engineering had 39. Both counts matched the home-page tiles and department pages. The export contained 114 JSONL records, and the manifest identified the 16 departments still to capture.
 
 ## How to try the bookmarklet
 
