@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "IRINS Local Page Capture",
+  "version": "1.0.0",
+  "description": "Capture rendered IRINS department pages locally after manual browser verification. No remote data transfer.",
+  "content_scripts": [
+    {
+      "matches": ["https://*.irins.org/*", "https://irins.org/*"],
+      "js": ["capture.js"],
+      "run_at": "document_idle",
+      "world": "MAIN",
+      "all_frames": false
+    }
+  ]
+}
