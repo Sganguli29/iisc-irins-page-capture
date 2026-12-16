@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IRINS Capture Manager</title><link rel="stylesheet" href="dashboard.css"></head>
+<body>
+<header><div class="wrap"><div><h1>IRINS Capture Manager</h1><p>Local faculty captures and researcher identifiers</p></div><span class="private">Local storage only</span></div></header>
+<main>
+<section class="toolbar">
+  <div><label for="institute">Institute</label><select id="institute"></select></div>
+  <div><label for="capture">Capture</label><select id="capture"></select></div>
+  <div class="actions"><button id="import">Import capture ZIP</button><button id="importCache">Import ORCID cache</button></div>
+  <input type="file" id="zipFile" accept=".zip" hidden><input type="file" id="cacheFile" accept=".json" hidden>
+</section>
+<p id="message" role="status" aria-live="polite"></p>
+<div id="empty" class="empty"><h2>No captures yet</h2><p>Open an authorised IRINS institute and use the Capture button, or import a completed capture ZIP.</p></div>
+<div id="results" hidden>
+  <div id="metrics" class="metrics"></div>
+  <section class="panel">
+    <div class="section-head"><div><h2>Refresh comparison</h2><p id="baseline"></p></div><button id="changesDownload" class="secondary">Export changes</button></div>
+    <div id="changes"></div><p class="hint">A profile not seen in a later department capture is not proof of departure. ORCID-derived identifiers are excluded from this comparison.</p>
+  </section>
+  <section class="panel">
+    <div class="section-head"><div><h2>ORCID enrichment</h2><p id="cacheInfo"></p></div><div class="actions"><button id="query">Fetch missing IDs</button><button id="stop" class="secondary" disabled>Stop</button></div></div>
+    <progress id="progress" value="0" max="1" hidden></progress>
+    <p class="hint">Cached responses are matched automatically. Network lookups run only after explicit authorisation, one record at a time. Keep this tab open during requests.</p>
+    <div id="statuses" class="status-list"></div>
+  </section>
+  <section class="panel">
+    <div class="section-head"><div><h2>Faculty directory</h2><p id="rowCount"></p></div><div class="actions"><button id="csv" class="secondary">Export CSV</button><button id="jsonl" class="secondary">Export JSONL</button></div></div>
+    <div class="filters"><input id="search" type="search" placeholder="Search name, department, expertise or ID" aria-label="Search faculty"><select id="filter" aria-label="Filter enrichment status"><option value="">All enrichment statuses</option></select></div>
+    <div class="table-wrap"><table><thead><tr><th>Name / IRINS ID</th><th>Department(s)</th><th>Expertise</th><th>Scopus / WoS</th><th>Status</th></tr></thead><tbody id="people"></tbody></table></div>
+    <div class="pagination"><button id="prev" class="secondary">Previous</button><span id="page"></span><button id="next" class="secondary">Next</button></div>
+  </section>
+  <section class="panel"><h2>Validation notes</h2><ul id="warnings"></ul></section>
+  <section class="panel storage"><div><h2>Manage local storage</h2><p>Original ZIP downloads are not deleted by these controls. Export records before removing them.</p></div><div class="actions"><button id="exportCache" class="secondary">Export cache</button><button id="clearHistory" class="danger">Clear selected institute</button><button id="clearCache" class="danger">Clear ORCID cache</button></div></section>
+</div>
+</main><script src="core.js"></script><script src="archive.js"></script><script src="dashboard.js"></script></body></html>
