@@ -1,8 +1,8 @@
 
- // ==UserScript==
+// ==UserScript==
 // @name         IRINS Capture Assistant
 // @namespace    irins-capture
-// @version      0.5.1
+// @version      0.6
 // @description  Validate, save and track IRINS pages
 // @match        https://*.irins.org/*
 // @grant        none
@@ -14,11 +14,12 @@
 
     const PROGRESS_KEY = "irins-progress";
     const MAPPING_KEY = "irins-departments";
+    const AUTO_SAVE_KEY = "irins-auto-save";
 
     const institute = location.hostname.split(".")[0];
 
     // ==========================================
-    // 1. STORAGE AND PROGRESS
+    // 1. STORAGE
     // ==========================================
 
     function getProgress() {
@@ -45,6 +46,17 @@
         );
     }
 
+    function isAutoSaveEnabled() {
+        return localStorage.getItem(AUTO_SAVE_KEY) === "true";
+    }
+
+    function setAutoSave(enabled) {
+        localStorage.setItem(
+            AUTO_SAVE_KEY,
+            String(enabled)
+        );
+    }
+
     // ==========================================
     // 2. FILENAME GENERATION
     // ==========================================
@@ -63,17 +75,17 @@
 
         const clone = document.documentElement.cloneNode(true);
 
-        // Remove our custom controls and styling.
-        clone.querySelector("#irins-save-button")?.remove();
-        clone.querySelector("#irins-reset-button")?.remove();
-        clone.querySelector("#irins-capture-style")?.remove();
+        clone.querySelectorAll(
+            "[data-irins-capture-ui]"
+        ).forEach(element => element.remove());
 
-        clone.querySelectorAll("[data-irins-capture-status]")
-            .forEach(element => {
-                element.removeAttribute(
-                    "data-irins-capture-status"
-                );
-            });
+        clone.querySelectorAll(
+            "[data-irins-capture-status]"
+        ).forEach(element => {
+            element.removeAttribute(
+                "data-irins-capture-status"
+            );
+        });
 
         const html = "<!DOCTYPE html>\n" + clone.outerHTML;
 
@@ -90,12 +102,10 @@
 
         document.body.appendChild(link);
 
-        // Trigger the download.
         link.click();
 
         link.remove();
 
-        // Record the download request.
         markRequested(filename);
 
         setTimeout(() => {
@@ -106,7 +116,7 @@
     }
 
     // ==========================================
-    // 4. BUTTON CREATION
+    // 4. CREATE BUTTONS
     // ==========================================
 
     function createButton(id, label, bottom, background) {
@@ -118,6 +128,10 @@
         button.id = id;
         button.type = "button";
         button.textContent = label;
+
+        button.setAttribute(
+            "data-irins-capture-ui", "true"
+        );
 
         Object.assign(button.style, {
             position: "fixed",
@@ -141,7 +155,64 @@
     }
 
     // ==========================================
-    // 5. DEPARTMENT OUTLINE STYLES
+    // 5. AUTO SAVE TOGGLE
+    // ==========================================
+
+    function createAutoSaveButton(bottom, onChange) {
+
+        const button = createButton(
+            "irins-autosave-button",
+            "Auto Save",
+            bottom,
+            "#475569"
+        );
+
+        function update() {
+
+            const enabled = isAutoSaveEnabled();
+
+            button.textContent = enabled
+                ? "Auto Save: ON"
+                : "Auto Save: OFF";
+
+            button.style.background = enabled
+                ? "#16a34a"
+                : "#475569";
+        }
+
+        button.addEventListener("click", () => {
+
+            setAutoSave(!isAutoSaveEnabled());
+
+            update();
+
+            console.log(
+                "Auto Save:",
+                isAutoSaveEnabled() ? "ON" : "OFF"
+            );
+
+            if (onChange) onChange();
+        });
+
+        window.addEventListener("pageshow", update);
+        window.addEventListener("focus", update);
+
+        window.addEventListener("storage", event => {
+            if (
+                event.key === AUTO_SAVE_KEY ||
+                event.key === null
+            ) {
+                update();
+            }
+        });
+
+        update();
+
+        return button;
+    }
+
+    // ==========================================
+    // 6. DEPARTMENT OUTLINE STYLES
     // ==========================================
 
     function addCaptureStyles() {
@@ -153,6 +224,10 @@
         const style = document.createElement("style");
 
         style.id = "irins-capture-style";
+
+        style.setAttribute(
+            "data-irins-capture-ui", "true"
+        );
 
         style.textContent = `
             form.dept-card-form[data-irins-capture-status="requested"] {
@@ -170,7 +245,7 @@
     }
 
     // ==========================================
-    // 6. DETECT HOME PAGE
+    // 7. HOME PAGE DETECTION
     // ==========================================
 
     const departments = document.querySelectorAll(
@@ -183,8 +258,6 @@
         console.log("Page type: HOME");
 
         const mapping = {};
-
-        // Extract department information.
 
         departments.forEach(form => {
 
@@ -216,14 +289,13 @@
             }
         });
 
-        // Stop if the department mapping is incomplete.
-
         if (
             Object.keys(mapping).length !== departments.length
         ) {
             console.error(
                 "Department mapping incomplete. Capture stopped."
             );
+
             return;
         }
 
@@ -232,15 +304,10 @@
             JSON.stringify(mapping)
         );
 
-        console.log(
-            "Departments mapped:",
-            Object.keys(mapping).length
-        );
-
         addCaptureStyles();
 
         // ======================================
-        // 7. HOME SAVE BUTTON
+        // 8. HOME PAGE CONTROLS
         // ======================================
 
         const saveButton = createButton(
@@ -251,13 +318,11 @@
         );
 
         saveButton.addEventListener("click", () => {
+
             saveHTML("home.html");
+
             updateProgressUI();
         });
-
-        // ======================================
-        // 8. RESET BUTTON
-        // ======================================
 
         const resetButton = createButton(
             "irins-reset-button",
@@ -283,8 +348,10 @@
             console.log("Capture progress reset.");
         });
 
+        createAutoSaveButton("120px");
+
         // ======================================
-        // 9. UPDATE PROGRESS AND OUTLINES
+        // 9. UPDATE PROGRESS
         // ======================================
 
         function updateProgressUI() {
@@ -316,9 +383,7 @@
                     currentProgress[filename]
                 );
 
-                if (requested) {
-                    requestedCount++;
-                }
+                if (requested) requestedCount++;
 
                 form.setAttribute(
                     "data-irins-capture-status",
@@ -346,13 +411,7 @@
             console.table(report);
         }
 
-        // Initial progress display.
-
         updateProgressUI();
-
-        // ======================================
-        // 10. HANDLE BACK/FORWARD NAVIGATION
-        // ======================================
 
         window.addEventListener(
             "pageshow",
@@ -389,7 +448,7 @@
     }
 
     // ==========================================
-    // 11. DETECT DEPARTMENT PAGE
+    // 10. DEPARTMENT PAGE DETECTION
     // ==========================================
 
     const totalElement = document.querySelector(
@@ -397,9 +456,11 @@
     );
 
     if (!totalElement) {
+
         console.warn(
             "Unrecognised page. No action taken."
         );
+
         return;
     }
 
@@ -413,10 +474,6 @@
         return;
     }
 
-    // ==========================================
-    // 12. RETRIEVE DEPARTMENT MAPPING
-    // ==========================================
-
     const mapping = JSON.parse(
         sessionStorage.getItem(MAPPING_KEY) || "{}"
     );
@@ -424,14 +481,16 @@
     const department = mapping[slug(name)];
 
     if (!department) {
+
         console.warn(
             "Department not mapped. Open home page first."
         );
+
         return;
     }
 
     // ==========================================
-    // 13. THREE-WAY COUNT VALIDATION
+    // 11. THREE-WAY VALIDATION
     // ==========================================
 
     function validateDepartment() {
@@ -450,7 +509,6 @@
         ).length;
 
         console.log("Institute:", institute);
-        console.log("Page type: DEPARTMENT");
         console.log("Department:", name);
         console.log("Department ID:", department.id);
         console.log("Home count:", department.count);
@@ -472,18 +530,14 @@
         return true;
     }
 
-    if (!validateDepartment()) {
-        return;
-    }
-
-    // ==========================================
-    // 14. DEPARTMENT SAVE BUTTON
-    // ==========================================
+    if (!validateDepartment()) return;
 
     const filename =
         `${department.id}-${slug(name)}.html`;
 
-    console.log("Filename:", filename);
+    // ==========================================
+    // 12. MANUAL SAVE BUTTON
+    // ==========================================
 
     const saveButton = createButton(
         "irins-save-button",
@@ -497,11 +551,14 @@
         const progress = getProgress();
 
         if (progress[filename]) {
+
             saveButton.textContent =
                 "Download Requested | Save Again";
 
             saveButton.style.background = "#16a34a";
+
         } else {
+
             saveButton.textContent =
                 "Save Department HTML";
 
@@ -511,12 +568,12 @@
 
     saveButton.addEventListener("click", () => {
 
-        // Validate again immediately before saving.
-
         if (!validateDepartment()) {
+
             alert(
                 "Faculty count mismatch. Download cancelled."
             );
+
             return;
         }
 
@@ -525,16 +582,70 @@
         updateDepartmentButton();
     });
 
+    // ==========================================
+    // 13. AUTOMATIC SAVE
+    // ==========================================
+
+    let autoSaveTimer = null;
+
+    function scheduleAutoSave() {
+
+        clearTimeout(autoSaveTimer);
+
+        if (!isAutoSaveEnabled()) return;
+
+        if (getProgress()[filename]) {
+
+            console.log(
+                "Auto Save skipped: already requested."
+            );
+
+            return;
+        }
+
+        autoSaveTimer = setTimeout(() => {
+
+            if (!isAutoSaveEnabled()) return;
+
+            if (document.hidden) return;
+
+            if (getProgress()[filename]) return;
+
+            if (!validateDepartment()) {
+
+                console.warn(
+                    "Auto Save cancelled: validation failed."
+                );
+
+                return;
+            }
+
+            console.log("Auto Save:", filename);
+
+            saveHTML(filename);
+
+            updateDepartmentButton();
+
+        }, 1500);
+    }
+
+    createAutoSaveButton("70px", scheduleAutoSave);
+
     updateDepartmentButton();
 
-    window.addEventListener(
-        "pageshow",
-        updateDepartmentButton
-    );
+    scheduleAutoSave();
 
-    window.addEventListener(
-        "focus",
-        updateDepartmentButton
-    );
+    window.addEventListener("pagehide", () => {
+        clearTimeout(autoSaveTimer);
+    });
+
+    window.addEventListener("pageshow", () => {
+        updateDepartmentButton();
+        scheduleAutoSave();
+    });
+
+    window.addEventListener("focus", () => {
+        updateDepartmentButton();
+    });
 
 })();
